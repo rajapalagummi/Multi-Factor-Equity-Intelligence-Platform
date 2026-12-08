@@ -5,3 +5,6 @@ data/
 mlruns.db
 .env
 .DS_Store
+run_log.txt
+mlruns/
+.pytest_cache/

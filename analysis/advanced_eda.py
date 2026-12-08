@@ -88,64 +88,15 @@ def compute_factor_zscore(factors):
     return zscore_data
 
 
-def compute_quantile_analysis(factors, price_df, n_quantiles=5):
-    if price_df is None or price_df.empty:
-        return {}
-
-    price_pivot = price_df.pivot_table(
-        index="date", columns="ticker", values="close"
-    ) if "ticker" in price_df.columns and "close" in price_df.columns else None
-
-    if price_pivot is None or price_pivot.empty:
-        return {}
-
-    forward_returns = price_pivot.pct_change(21).shift(-21)
-    avg_returns = forward_returns.mean(axis=1)
-
-    results = {}
-    quantile_rows = []
-
-    for label, series in factors.items():
-        s = series.dropna()
-        if len(s) < n_quantiles * 2:
-            continue
-
-        try:
-            quantiles = pd.qcut(s, q=n_quantiles, labels=False, duplicates="drop")
-        except Exception:
-            continue
-
-        for q in range(n_quantiles):
-            q_tickers = quantiles[quantiles == q].index.tolist()
-            if not q_tickers:
-                continue
-            q_returns = []
-            for ticker in q_tickers:
-                if ticker in price_pivot.columns:
-                    r = price_pivot[ticker].pct_change(21).shift(-21).dropna()
-                    if len(r) > 0:
-                        q_returns.append(float(r.mean()))
-            if q_returns:
-                avg_r = float(np.mean(q_returns))
-                quantile_rows.append({
-                    "Factor": label,
-                    "Quantile": f"Q{q+1}",
-                    "Avg 21d Return": round(avg_r * 100, 2),
-                    "N Tickers": len(q_tickers),
-                })
-
-        results[label] = quantile_rows
-
-    if quantile_rows:
-        df = pd.DataFrame(quantile_rows)
-        fig = px.bar(df, x="Quantile", y="Avg 21d Return", color="Factor",
-                     facet_col="Factor", barmode="group",
-                     title="Quantile Return Analysis — Factor Monotonicity Test (21-Day Forward Returns)",
-                     labels={"Avg 21d Return": "Avg 21d Return (%)", "Quantile": "Factor Quantile"})
-        fig.add_hline(y=0, line_dash="dash")
-        save_fig(fig, "eda_quantile_return_analysis")
-
-    return results
+def plot_backtest_quintiles(quintiles):
+    means = quintiles.mean() * 100
+    fig = go.Figure(go.Bar(x=means.index, y=means.values, marker_color="#3498db",
+                           text=[f"{v:.2f}%" for v in means.values], textposition="outside"))
+    fig.update_layout(title="Momentum Quintile Monotonicity — Mean Next-Month Return by Quintile (Q5 = highest momentum)",
+                      xaxis_title="Momentum quintile at rebalance", yaxis_title="Mean next-month return (%)")
+    fig.add_hline(y=0, line_dash="dash")
+    save_fig(fig, "eda_quantile_return_analysis")
+    return {q: round(float(v), 4) for q, v in means.items()}
 
 
 def compute_factor_crowding(factors):
@@ -246,7 +197,7 @@ def compute_return_attribution(factors, price_df):
             textposition="outside",
         ))
         fig.update_layout(
-            title="Factor Return Attribution — Spearman Correlation with 1Y Forward Returns",
+            title="Factor Scores vs Trailing 1Y Return — Spearman Correlation (descriptive, not predictive)",
             xaxis_title="Factor", yaxis_title="Spearman Correlation",
         )
         fig.add_hline(y=0, line_dash="dash")
@@ -272,10 +223,6 @@ def run_advanced_eda(value, momentum, quality, composite, price_df):
     print("  Computing factor z-scores...")
     zscore_data = compute_factor_zscore(factors)
     all_results["zscores"] = {k: v.to_dict() for k, v in zscore_data.items()}
-
-    print("  Computing quantile return analysis...")
-    quantile_results = compute_quantile_analysis(factors, price_df)
-    all_results["quantile_analysis"] = quantile_results
 
     print("  Computing factor crowding...")
     crowding = compute_factor_crowding(factors)

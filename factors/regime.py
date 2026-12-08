@@ -44,12 +44,13 @@ def fit_regime_model(spy_prices: pd.DataFrame) -> tuple:
     raw_states = model.predict(X)
     probs = model.predict_proba(X)
 
-    labeled_states = label_regimes(model, raw_states, log_ret.values)
+    labeled_states, label_map = label_regimes(model, raw_states, log_ret.values)
     spy_prices["regime"] = labeled_states
     spy_prices["regime_label"] = [REGIME_NAMES.get(s, "unknown") for s in labeled_states]
-    spy_prices["bull_prob"] = probs[:, 0]
-    spy_prices["bear_prob"] = probs[:, 1] if probs.shape[1] > 1 else 0.0
-    spy_prices["neutral_prob"] = probs[:, 2] if probs.shape[1] > 2 else 0.0
+    raw_of = {label: raw for raw, label in label_map.items()}
+    spy_prices["bull_prob"] = probs[:, raw_of[0]]
+    spy_prices["bear_prob"] = probs[:, raw_of[1]]
+    spy_prices["neutral_prob"] = probs[:, raw_of[2]]
 
     return model, spy_prices
 
@@ -72,7 +73,7 @@ def label_regimes(model: hmm.GaussianHMM, states: np.ndarray,
     for s in ranked[1:-1]:
         label_map[s] = 2  # neutral
 
-    return np.array([label_map[s] for s in states])
+    return np.array([label_map[s] for s in states]), label_map
 
 
 def regime_conditioned_ic(factor_scores_df: pd.DataFrame,

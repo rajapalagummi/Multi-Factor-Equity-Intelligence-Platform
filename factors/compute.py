@@ -35,7 +35,7 @@ def compute_value_factor(fund_df: pd.DataFrame) -> pd.Series:
     Lower valuation ratios = higher value score.
     """
     components = []
-    for col in ["pb_ratio", "pe_ratio", "ps_ratio"]:
+    for col in ["pb_ratio", "pe_ratio", "ps_ratio", "ev_ebitda"]:
         if col in fund_df.columns:
             valid = fund_df[col].dropna()
             if len(valid) >= 2:
@@ -85,7 +85,7 @@ def compute_quality_factor(fund_df: pd.DataFrame) -> pd.Series:
     """
     components = []
 
-    for col in ["roe", "gross_margins", "operating_margins"]:
+    for col in ["roe", "gross_margins", "operating_margins", "earnings_stability"]:
         if col in fund_df.columns:
             z = cross_sectional_zscore(fund_df[col])
             components.append(z)

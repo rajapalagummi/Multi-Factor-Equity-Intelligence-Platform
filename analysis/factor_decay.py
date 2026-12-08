@@ -1,15 +1,3 @@
-"""
-Factor Decay Analysis Module — QuantEdge
-Additive enhancement: zero changes to existing pipeline code.
-
-Analyzes:
-    - Factor autocorrelation over time lags
-    - Information Coefficient decay across forecast horizons
-    - Factor signal half-life estimation
-    - Factor turnover analysis
-    - Factor signal stability
-"""
-
 import os
 import json
 import numpy as np
@@ -34,115 +22,27 @@ def save_fig(fig, name):
         print(f"    Could not save {name}.png: {e}")
 
 
-def prep_price_pivot(price_df):
-    """Convert long-format price_df to wide format: date x ticker."""
-    if price_df is None or price_df.empty:
-        return None
-    df = price_df.copy()
-    # Find date and close columns
-    date_col = next((c for c in df.columns if c in ["date", "Date", "index"]), None)
-    ticker_col = next((c for c in df.columns if c in ["ticker", "Ticker", "symbol"]), None)
-    close_col = next((c for c in df.columns if c in ["close", "Close", "adj_close", "Adj Close"]), None)
-    if not all([date_col, ticker_col, close_col]):
-        return None
-    pivot = df.pivot_table(index=date_col, columns=ticker_col, values=close_col)
-    pivot.index = pd.to_datetime(pivot.index)
-    pivot.columns = [str(c) for c in pivot.columns]
-    return pivot
-
-
-def get_past_returns(price_pivot, horizon=21):
-    """Compute past returns from price pivot — use trailing returns as proxy."""
-    if price_pivot is None or price_pivot.empty:
-        return None
-    # Use trailing returns (past horizon days) as IC target
-    returns = price_pivot.pct_change(horizon)
-    # Get latest non-null row
-    valid = returns.dropna(how='all')
-    if valid.empty:
-        return None
-    return valid.iloc[-1].dropna()
-
-
-def compute_factor_autocorrelation(factor_series, label, max_lag=10):
-    """Compute autocorrelation of factor series over time."""
-    if isinstance(factor_series, pd.DataFrame):
-        s = factor_series.mean(axis=1).dropna().values
-    elif isinstance(factor_series, pd.Series):
-        s = factor_series.dropna().values
-    else:
-        return []
-
-    if len(s) < max_lag + 5:
-        print(f"    {label}: only {len(s)} points, need {max_lag + 5} for autocorrelation")
-        return []
-
+def compute_factor_autocorrelation(factor_panel, label, max_lag=12):
+    monthly = factor_panel.groupby(factor_panel.index.to_period("M")).tail(1)
     results = []
     for lag in range(1, max_lag + 1):
-        x = s[:-lag]
-        y = s[lag:]
-        if len(x) < 5:
-            continue
-        try:
-            r, p = stats.pearsonr(x, y)
+        rhos = []
+        for i in range(len(monthly) - lag):
+            a = monthly.iloc[i].dropna()
+            b = monthly.iloc[i + lag].dropna()
+            common = a.index.intersection(b.index)
+            if len(common) >= 10:
+                rhos.append(stats.spearmanr(a[common], b[common])[0])
+        if rhos:
+            t, p = stats.ttest_1samp(rhos, 0.0)
             results.append({
                 "label": label,
                 "lag": lag,
-                "autocorr": round(float(r), 4),
+                "autocorr": round(float(np.mean(rhos)), 4),
                 "p_value": round(float(p), 4),
                 "significant": bool(p < 0.05),
+                "n": len(rhos),
             })
-        except Exception as e:
-            print(f"    autocorr lag {lag} error: {e}")
-            continue
-    return results
-
-
-def compute_ic_decay(factors, price_df, horizons=[1, 5, 10, 21]):
-    """IC between factor scores and forward returns at multiple horizons."""
-    price_pivot = prep_price_pivot(price_df)
-    if price_pivot is None:
-        return []
-
-    results = []
-    for label, factor in factors.items():
-        if factor is None:
-            continue
-        # Get latest cross-sectional factor scores
-        if isinstance(factor, pd.DataFrame):
-            f_scores = factor.iloc[-1].dropna()
-        else:
-            f_scores = factor.dropna() if hasattr(factor, 'dropna') else pd.Series()
-
-        if len(f_scores) < 5:
-            continue
-
-        for horizon in horizons:
-            fwd_returns = get_past_returns(price_pivot, horizon=horizon)
-            if fwd_returns is None:
-                continue
-            f_idx = pd.Index([str(i) for i in f_scores.index])
-            r_idx = pd.Index([str(i) for i in fwd_returns.index])
-            common_str = f_idx.intersection(r_idx)
-            if len(common_str) < 5:
-                continue
-            f_vals = f_scores.values[:len(common_str)]
-            r_vals = fwd_returns.values[:len(common_str)]
-            common = common_str
-            if len(common) < 5:
-                continue
-            try:
-                ic, p = stats.spearmanr(f_vals, r_vals)
-                results.append({
-                    "label": label,
-                    "horizon": horizon,
-                    "ic": round(float(ic), 4),
-                    "p_value": round(float(p), 4),
-                    "significant": bool(p < 0.05),
-                    "n": int(len(common)),
-                })
-            except Exception:
-                continue
     return results
 
 
@@ -150,6 +50,7 @@ def compute_factor_turnover(factor_series, label, top_pct=0.3):
     """Factor turnover — how much top portfolio changes over time."""
     if not isinstance(factor_series, pd.DataFrame) or factor_series.empty:
         return {}
+    factor_series = factor_series.groupby(factor_series.index.to_period("M")).tail(1)
 
     n_top = max(1, int(len(factor_series.columns) * top_pct))
     turnovers = []
@@ -202,137 +103,53 @@ def estimate_half_life(autocorr_results):
         return {"half_life_periods": None}
 
 
-def run_factor_decay_analysis(value, momentum, quality, composite, price_df):
+def run_factor_decay_analysis(momentum_panel, ic_decay):
     print("\n=== Factor Decay Analysis Module ===")
     all_results = {}
 
-    # Build factors dict — handle both Series and DataFrame
-    factors = {
-        "Value": value,
-        "Momentum": momentum,
-        "Quality": quality,
-        "Composite": composite,
-    }
-    # Filter valid factors
-    valid_factors = {}
-    for k, v in factors.items():
-        if v is None:
-            continue
-        if isinstance(v, pd.DataFrame) and not v.empty:
-            valid_factors[k] = v
-        elif isinstance(v, pd.Series) and len(v.dropna()) > 3:
-            valid_factors[k] = v
+    print("  Computing month-over-month rank autocorrelation...")
+    autocorr = compute_factor_autocorrelation(momentum_panel, "Momentum")
+    fig = go.Figure(go.Scatter(x=[r["lag"] for r in autocorr], y=[r["autocorr"] for r in autocorr],
+                               mode="lines+markers", name="Momentum", line=dict(color="#2ecc71", width=2)))
+    fig.add_hline(y=0, line_dash="dash", line_color="gray")
+    fig.update_layout(title="Momentum Score Rank Autocorrelation by Lag (Months)",
+                      xaxis_title="Lag (months)", yaxis_title="Mean Spearman autocorrelation", height=450)
+    save_fig(fig, "factor_autocorrelation")
+    all_results["autocorrelation"] = autocorr
 
-    if not valid_factors:
-        print("  No valid factors for decay analysis")
-        return all_results
-
-    # 1. Autocorrelation
-    print("  Computing factor autocorrelation...")
-    all_autocorrs = {}
-    for label, factor in valid_factors.items():
-        ac = compute_factor_autocorrelation(factor, label)
-        if ac:
-            all_autocorrs[label] = ac
-
-    if all_autocorrs:
-        fig = go.Figure()
-        colors = {"Value": "#3498db", "Momentum": "#2ecc71",
-                  "Quality": "#9b59b6", "Composite": "#e74c3c"}
-        for label, ac_data in all_autocorrs.items():
-            lags = [r["lag"] for r in ac_data]
-            vals = [r["autocorr"] for r in ac_data]
-            fig.add_trace(go.Scatter(
-                x=lags, y=vals, mode="lines+markers",
-                name=label, line=dict(color=colors.get(label, "#333"), width=2),
-            ))
-        fig.add_hline(y=0, line_dash="dash", line_color="gray")
-        fig.update_layout(
-            title="Factor Signal Autocorrelation by Lag",
-            xaxis_title="Lag (periods)",
-            yaxis_title="Autocorrelation",
-            height=450,
-        )
-        save_fig(fig, "factor_autocorrelation")
-        all_results["autocorrelation"] = all_autocorrs
-
-    # 2. Half-life
     print("  Estimating factor half-life...")
-    half_lives = {}
-    for label, ac_data in all_autocorrs.items():
-        hl = estimate_half_life(ac_data)
-        half_lives[label] = hl
+    half_life = estimate_half_life(autocorr)
+    all_results["half_life_months"] = half_life
+    hl = half_life.get("half_life_periods") or 0
+    fig = go.Figure(go.Bar(x=["Momentum"], y=[hl], marker_color="#2ecc71",
+                           text=[f"{hl:.1f}" if hl else "N/A"], textposition="outside"))
+    fig.update_layout(title="Momentum Signal Half-Life (months)", yaxis_title="Half-life (months)", height=400)
+    save_fig(fig, "factor_half_life")
 
-    if half_lives:
-        labels = list(half_lives.keys())
-        values = [v.get("half_life_periods", 0) or 0 for v in half_lives.values()]
-        fig = go.Figure(go.Bar(
-            x=labels, y=values,
-            marker_color=["#3498db", "#2ecc71", "#9b59b6", "#e74c3c"][:len(labels)],
-            text=[f"{v:.1f}" if v else "N/A" for v in values],
-            textposition="outside",
-        ))
-        fig.update_layout(
-            title="Factor Signal Half-Life (periods)",
-            yaxis_title="Half-Life (periods)",
-            height=400,
-        )
-        save_fig(fig, "factor_half_life")
-        all_results["half_life"] = half_lives
+    print("  Plotting IC decay across horizons...")
+    fig = go.Figure(go.Scatter(x=ic_decay.index, y=ic_decay["mean"], mode="lines+markers",
+                               name="Momentum", line=dict(color="#2ecc71", width=2),
+                               error_y=dict(type="data", array=(ic_decay["std"] / np.sqrt(ic_decay["count"])).values)))
+    fig.add_hline(y=0, line_dash="dash", line_color="gray")
+    fig.update_layout(title="Momentum IC Decay — Mean Spearman IC vs Forward Horizon (±1 s.e.)",
+                      xaxis_title="Forward horizon (trading days)", yaxis_title="Mean IC", height=450)
+    save_fig(fig, "factor_ic_decay")
+    all_results["ic_decay"] = ic_decay.reset_index().to_dict(orient="records")
 
-    # 3. IC Decay
-    print("  Computing IC decay across horizons...")
-    ic_results = compute_ic_decay(valid_factors, price_df)
-    if ic_results:
-        ic_df = pd.DataFrame(ic_results)
-        fig = go.Figure()
-        colors = {"Value": "#3498db", "Momentum": "#2ecc71",
-                  "Quality": "#9b59b6", "Composite": "#e74c3c"}
-        for label in ic_df["label"].unique():
-            subset = ic_df[ic_df["label"] == label]
-            fig.add_trace(go.Scatter(
-                x=subset["horizon"], y=subset["ic"],
-                mode="lines+markers", name=label,
-                line=dict(color=colors.get(label, "#333"), width=2),
-            ))
-        fig.add_hline(y=0, line_dash="dash", line_color="gray")
-        fig.update_layout(
-            title="Information Coefficient Decay — Factor vs Forward Returns",
-            xaxis_title="Forecast Horizon (periods)",
-            yaxis_title="Spearman IC",
-            height=450,
-        )
-        save_fig(fig, "factor_ic_decay")
-        all_results["ic_decay"] = ic_results
-
-    # 4. Turnover
     print("  Computing factor turnover...")
-    turnovers = {}
-    for label, factor in valid_factors.items():
-        to = compute_factor_turnover(factor, label)
-        if to:
-            turnovers[label] = to
+    turnover = compute_factor_turnover(momentum_panel, "Momentum")
+    all_results["turnover_top30_monthly"] = turnover
+    fig = go.Figure(go.Bar(x=["Momentum"], y=[turnover.get("mean_turnover", 0)], marker_color="#2ecc71",
+                           text=[f"{turnover.get('mean_turnover', 0):.2%}"], textposition="outside"))
+    fig.update_layout(title="Momentum Top-30% Membership Turnover per Month", yaxis_title="Mean turnover", height=400)
+    save_fig(fig, "factor_turnover")
 
-    if turnovers:
-        labels = list(turnovers.keys())
-        means = [v["mean_turnover"] for v in turnovers.values()]
-        fig = go.Figure(go.Bar(
-            x=labels, y=means,
-            marker_color=["#3498db", "#2ecc71", "#9b59b6", "#e74c3c"][:len(labels)],
-            text=[f"{v:.2%}" for v in means],
-            textposition="outside",
-        ))
-        fig.update_layout(
-            title="Factor Portfolio Turnover (Top 30%)",
-            yaxis_title="Mean Turnover Rate",
-            height=400,
-        )
-        save_fig(fig, "factor_turnover")
-        all_results["turnover"] = turnovers
+    for r in autocorr[:3]:
+        print(f"    Lag {r['lag']} month autocorr: {r['autocorr']}")
+    print(f"    Half-life: {half_life.get('half_life_periods')} months | turnover: {turnover.get('mean_turnover')}")
 
     output_path = OUTPUT_DIR / "factor_decay.json"
     with open(output_path, "w") as f:
         json.dump(all_results, f, indent=2, default=str)
-
-    print(f"\n  Results saved: {output_path}")
+    print(f"  Results saved: {output_path}")
     return all_results

@@ -1,351 +1,149 @@
 # Multi-Factor Equity Intelligence Platform
 
-[![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://python.org)
-[![MLflow](https://img.shields.io/badge/MLflow-Tracking-orange.svg)](https://mlflow.org)
-[![Airflow](https://img.shields.io/badge/Airflow-Orchestration-red.svg)](https://airflow.apache.org)
-
-End-to-end quantitative equity factor intelligence platform — Value, Momentum, and Quality factor computation across 100 S&P 500 constituents with HMM regime detection, walk-forward backtesting, statistical analysis, and production-grade MLflow experiment tracking.
+> Factor research on 100 large-cap US stocks: Value, Momentum and Quality scores, HMM market regimes, and a 10-year walk-forward momentum backtest with A/B testing, IC analysis and multiple-comparison-corrected hypothesis tests. Served through FastAPI and scheduled with an Airflow DAG.
 
 ---
 
-## Overview
+## Problem
 
-This platform implements a full quantitative research pipeline:
+Factor investing promises that simple, explainable signals (cheapness, recent winners, profitable companies) earn returns beyond the market. Most retail and portfolio-project versions of that claim never survive contact with a proper test: scores computed with today's fundamentals are applied to past prices, performance is shown without a benchmark or transaction costs, and dozens of p-values are reported without correcting for how many were tried.
 
-- **Factor Engineering** — Value (P/B, P/E, EV/EBITDA), Momentum (12-1 month returns), Quality (ROE, debt-to-equity, earnings stability)
-- **Regime Detection** — Hidden Markov Model on SPY price series identifying Bull, Bear, and Neutral market regimes
-- **Walk-Forward Backtest** — Rolling window backtest with Welch t-test A/B testing on quarterly Sharpe ratios
-- **Statistical Analysis** — Distribution analysis, outlier detection (IQR + Z-score + Mahalanobis), correlation heatmaps
-- **Factor Decay Analysis** — Information Coefficient decay, autocorrelation, turnover, half-life estimation
-- **Advanced EDA** — Cross-sectional dispersion, factor crowding, quantile return analysis, return attribution
-- **Hypothesis Testing** — Welch t-test, Mann-Whitney U, KS tests, bootstrap CIs, Bonferroni + FDR correction
-- **Production Serving** — FastAPI REST endpoints, Airflow DAG scheduling, Snowflake storage
+## Approach
 
----
+**Why common approaches fall short.** A backtest that uses information not available at the time (look-ahead), ignores costs, or compares a strategy against nothing will almost always look good. Testing whether the top quartile of a factor differs from the bottom quartile *of the same factor* is circular. And with enough tests, some will cross p < 0.05 by chance.
+
+**What this project set out to find.** Whether a 12-1 month momentum signal, built only from prices available at each rebalance date, adds value over an equal-weight portfolio of the same stocks from 2016 to 2025 after costs — measured three ways (returns and Sharpe, rank IC, quintile spread) and judged with corrected significance tests and an explicit power check. Value and Quality are computed from current fundamentals only, so they are reported as a live snapshot and are not backtested.
+
+## Solution
+
+- **Universe and data** — 100 large-cap US stocks across 10 sectors, daily prices from Yahoo Finance (yfinance) 2015-01-01 to 2025-12-31; 95 returned data (ATVI and PXD are delisted; AVB, EA and EQR failed to download). Today's constituents only, so results carry survivorship bias.
+- **Factors** — Value: P/B, P/E, P/S, EV/EBITDA (lower is cheaper). Momentum: 12-month return skipping the latest month (Jegadeesh–Titman 12-1). Quality: ROE, gross and operating margins, low debt-to-equity, and earnings stability (negative coefficient of variation of annual net income). Each is winsorized and cross-sectionally z-scored.
+- **Regimes** — 3-state Gaussian HMM on SPY daily return, volume and 21-day realized volatility, labelled bull/bear/neutral by mean return.
+- **Walk-forward backtest** — 119 monthly rebalances from January 2016. At each month end, stocks are ranked on momentum using prices up to that date only; the top quintile (equal weight) is the treatment, all stocks equal-weighted is the control, and top minus bottom quintile is the long-short. 10 bps cost per unit of turnover. Metrics: annualized return and volatility, Sharpe (2% risk-free), max drawdown, Calmar.
+- **A/B test** — Welch t-test on 40 quarterly Sharpe ratios per arm, with a power analysis (effect size 0.3 needs 175 quarters per arm), plus a paired t-test on monthly excess returns.
+- **Signal diagnostics** — monthly Spearman IC between momentum and next-month return, IC decay from 1 to 63 trading days, month-over-month rank autocorrelation and half-life, top-quintile turnover.
+- **Hypothesis tests** — Welch t, Mann-Whitney U and KS for three comparisons (Q5 vs Q1 next-month return, top quintile vs equal weight, momentum IC in bull vs bear regimes), bootstrap 95% CIs, Bonferroni and Benjamini-Hochberg FDR corrections.
+- **Tracking and serving** — MLflow logs each backtest run; FastAPI serves health, regime, factor scores, backtest metrics and the A/B result; an Airflow DAG runs ingest → regime and factors → data quality check → API cache refresh.
+
+## Outcome
+
+### Backtest, January 2016 – December 2025 (95 stocks, 119 monthly rebalances)
+
+| Strategy | Annual return | Volatility | Sharpe | Max drawdown | Calmar |
+|---|---|---|---|---|---|
+| Momentum top quintile | 22.8% | 20.9% | 0.99 | −29.3% | 0.78 |
+| Equal-weight universe | 17.4% | 17.6% | 0.89 | −36.7% | 0.47 |
+| Momentum long-short (Q5 − Q1) | 0.1% | 23.1% | 0.03 | −40.8% | 0.00 |
+
+### Is the difference real?
+
+| Test | Result |
+|---|---|
+| Paired monthly excess return (top quintile − equal weight) | +0.40% per month, t = 1.55, p = 0.124 |
+| Welch t-test on quarterly Sharpe (40 vs 40) | t = −0.39, p = 0.695; underpowered (175 per arm needed) |
+| Mean monthly IC | −0.005, t = −0.21, positive in 51% of months |
+| Q5 − Q1 next-month return spread | +0.21% per month, t = 0.38, p = 0.707 |
+| 9 two-sample tests after Bonferroni and FDR | 0 significant |
+
+- The top-momentum portfolio beat equal weight by about 5 percentage points a year with a higher Sharpe and a shallower drawdown, but none of the tests can distinguish that from chance.
+- The signal itself has no predictive ranking power in this universe and period: IC is indistinguishable from zero and quintile returns are not monotonic (Q1 1.65%, Q2 1.33%, Q3 1.21%, Q4 1.02%, Q5 1.86% per month). The outperformance is consistent with concentration in a few large winners rather than a reliable factor premium.
+- The bull-vs-bear IC comparison has only 4 bear-regime months, so it is uninformative.
+- Momentum scores are persistent: month-over-month rank autocorrelation 0.89, half-life 3.75 months, and about 22% of the top quintile changes each month.
+
+### Pipeline
+
+The Airflow DAG was run once end to end with `airflow dags test` inside the `apache/airflow:2.8.0-python3.11` image: all 5 tasks succeeded on 50 tickers (log in `results/airflow_dags_test.log`). S3 and Snowflake loaders run only when credentials are configured; they were not part of this run's results (the Snowflake trial used during development has expired).
+
+## Visualizations
+
+### Growth of $1
+![Cumulative returns](images/backtest_cumulative_returns.png)
+
+### Drawdown
+![Drawdown](images/backtest_drawdown.png)
+
+### Monthly IC
+![IC series](images/backtest_ic_series.png)
+
+### Quarterly Sharpe A/B
+![Quarterly Sharpe](images/backtest_quarterly_sharpe.png)
+
+### Momentum Quintile Returns
+![Quintile returns](images/eda_quantile_return_analysis.png)
+
+### IC Decay
+![IC decay](images/factor_ic_decay.png)
+
+### Rank Autocorrelation and Half-Life
+![Autocorrelation](images/factor_autocorrelation.png)
+![Half-life](images/factor_half_life.png)
+
+### Hypothesis Tests
+![p-values](images/hypothesis_test_pvalues.png)
+![Bootstrap CIs](images/bootstrap_confidence_intervals.png)
+
+### Live Snapshot (demo mode, 10 stocks)
+![Regime probabilities](images/regime_probability_timeseries.png)
+![Factor distributions](images/factor_distributions.png)
+![Factor correlation](images/factor_correlation_heatmap.png)
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    A([Yahoo Finance API
-100 S&P 500 Tickers · 5 Years]) --> B[Data Ingestion
-pipelines/ingest.py]
-    B --> C1[Value Factor
-P/B · P/E · EV/EBITDA]
-    B --> C2[Momentum Factor
-12-1 Month Returns]
-    B --> C3[Quality Factor
-ROE · D/E · Stability]
-    C1 & C2 & C3 --> D[Composite Factor
-Weighted Combination]
-    E([SPY Price Series]) --> F[HMM Regime Detection
-Bull · Bear · Neutral]
-    D & F --> G[Walk-Forward Backtest
-backtest/engine.py]
-    G --> G1[Welch t-test A/B
-Sharpe Ratio Comparison]
-    D --> H[Analysis Modules]
-    H --> H1[Statistical Analysis]
-    H --> H2[Factor Decay
-IC · Autocorrelation · Half-Life]
-    H --> H3[Advanced EDA]
-    H --> H4[Hypothesis Testing]
-    G & H --> I[MLflow Experiment Tracking]
-    I --> J[FastAPI Server]
-    K[Airflow DAG
-Daily Schedule] --> B
-    style A fill:#4A90D9,color:#fff
-    style D fill:#E74C3C,color:#fff
-    style F fill:#9B59B6,color:#fff
-    style H fill:#1ABC9C,color:#fff
-    style I fill:#F39C12,color:#fff
+    Y([Yahoo Finance<br/>prices · fundamentals · income statements]) --> I[Ingestion<br/>pipelines/ingest.py]
+    I --> R[(data/raw CSV)]
+    I -. credentials only .-> C[(S3 · Snowflake)]
+    R --> F[Factors<br/>Value · Momentum · Quality]
+    S([SPY]) --> H[HMM regimes]
+    R --> B[Walk-forward backtest<br/>monthly · 10 bps]
+    B --> T[A/B tests · IC · quintiles<br/>decay · corrected hypothesis tests]
+    H --> T
+    B --> M[MLflow]
+    T --> O[(results/backtest_results.json)]
+    F --> L[(latest_results.json)]
+    O --> L
+    L --> A[FastAPI]
+    D[Airflow DAG<br/>weekdays 11:30 UTC] --> I
 ```
 
-See [architecture.md](architecture.md) for full system diagrams.
+## Stack
 
-```
-See [architecture.md](architecture.md) for full system diagrams.
-
-
-QuantEdge/
-├── analysis/
-│   ├── statistical.py          # Distribution analysis, outlier detection, correlation
-│   ├── factor_decay.py         # IC decay, autocorrelation, turnover, half-life
-│   ├── advanced_eda.py         # Dispersion, crowding, quantile analysis, attribution
-│   └── hypothesis_testing.py   # t-tests, Mann-Whitney, KS, bootstrap CIs, FDR
-├── api/
-│   └── main.py                 # FastAPI REST endpoints
-├── backtest/
-│   └── engine.py               # Walk-forward backtest, A/B testing, power analysis
-├── dags/
-│   └── quantedge_dag.py        # Airflow DAG for daily factor recomputation
-├── factors/
-│   ├── compute.py              # Value, Momentum, Quality factor computation
-│   └── regime.py               # HMM regime detection on SPY
-├── pipelines/
-│   └── ingest.py               # Data ingestion from yfinance + fundamentals
-├── main.py                     # Pipeline orchestrator
-├── requirements.txt
-└── LICENSE
-```
-
----
-
-## Quickstart
-
-```bash
-git clone https://github.com/rajapalagummi/Multi-Factor-Equity-Intelligence-Platform.git
-cd Multi-Factor-Equity-Intelligence-Platform
-python3.12 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python main.py --mode demo
-```
-
-Demo runs on 10 tickers (AAPL, MSFT, GOOGL, AMZN, NVDA, JPM, BAC, JNJ, PG, XOM) over 5 years.
-
----
-
-## Usage
-
-```bash
-python main.py --mode demo      # Quick demo — 10 tickers, 5 years
-python main.py --mode full      # Full pipeline — 100 tickers, Snowflake storage
-python main.py --mode api       # Start FastAPI server on port 8000
-```
-
-**API Endpoints:**
-
-```
-GET  /health                    # Health check
-GET  /regime                    # Current market regime + probabilities
-GET  /factors/{ticker}          # Factor scores for one ticker
-GET  /factors/universe/top      # Top composite factor scores across universe
-```
-
----
-
-## Statistical Analysis Module
-
-Added as an additive enhancement — zero changes to existing pipeline code.
-
-**What it produces:**
-
-### Factor Distribution Analysis
-Histogram, box plot, and QQ plot for each factor across the universe.
-
-![Factor Distributions](images/factor_distributions.png)
-
-### Factor Correlation Heatmap
-Cross-factor Pearson and Spearman correlation with significance testing.
-
-![Correlation Heatmap](images/factor_correlation_heatmap.png)
-
-### HMM Regime Probabilities Over Time
-Bull/Bear/Neutral probability time series from the Hidden Markov Model.
-
-![Regime Probability](images/regime_probability_timeseries.png)
-
-### Market Regime Distribution
-Proportion of Bull, Bear, and Neutral regimes over the backtest period.
-
-![Regime Distribution](images/regime_distribution_pie.png)
-
-### Rolling 21-Day Annualized Volatility
-Universe-average rolling volatility across the full price history.
-
-![Rolling Volatility](images/rolling_volatility.png)
-
-### Maximum Drawdown Over Time
-Portfolio-level maximum drawdown time series.
-
-![Rolling Drawdown](images/rolling_drawdown.png)
-
-**Sample output:**
-```
-=== Statistical Analysis Module ===
-  Momentum Factor:
-    Skewness: -0.4947, Kurtosis: -0.7393
-    Normal (KS test): True, Normal (JB test): True
-    Outliers (IQR): 0 (0.0%)
-  Quality Factor:
-    Skewness: 1.2162, Kurtosis: 1.3705
-    Normal (KS test): True, Normal (JB test): True
-    Outliers (IQR): 0 (0.0%)
-```
-
----
-
-## Factor Decay Analysis Module
-
-### Information Coefficient Decay
-Spearman IC between factor scores and forward returns across 1, 5, 10, and 21-day horizons.
-
-![IC Decay](images/factor_ic_decay.png)
-
-### Factor Autocorrelation
-Factor persistence analysis — how much today's factor score predicts tomorrow's.
-
-![Autocorrelation](images/factor_autocorrelation.png)
-
-### Factor Turnover
-Portfolio turnover rate for top 30% holdings — guides rebalancing frequency decisions.
-
-![Turnover](images/factor_turnover.png)
-
-### Factor Signal Half-Life
-Estimated number of periods before factor autocorrelation drops below 0.5 — rebalancing frequency guide.
-
-![Half Life](images/factor_half_life.png)
-
----
-
-## Advanced EDA Module
-
-### Cross-Sectional Factor Dispersion
-Standard deviation, IQR, and range across the universe for each factor — measures opportunity set width.
-
-![Dispersion](images/eda_cross_sectional_dispersion.png)
-
-### Factor Z-Score Distribution
-Z-score distribution across all tickers with ±2σ outlier flagging.
-
-![Z-Score](images/eda_factor_zscore_distribution.png)
-
-### Quantile Return Analysis
-21-day forward return by factor quantile — tests factor monotonicity.
-
-![Quantile Returns](images/eda_quantile_return_analysis.png)
-
-### Factor Crowding Analysis
-Top 30% portfolio overlap between factor pairs — identifies concentration risk.
-
-![Crowding](images/eda_factor_crowding.png)
-
-### Return Attribution
-Spearman correlation between factor scores and 1-year forward returns.
-
-![Attribution](images/eda_return_attribution.png)
-
----
-
-## Hypothesis Testing Module
-
-### Hypothesis Test p-values
--log10(p-value) by factor and test type — red line at p=0.05 significance threshold.
-
-![Hypothesis Tests](images/hypothesis_test_pvalues.png)
-
-### Factor Significance Scores
-Combined significance score (0-1) from test power and effect size, graded A-D.
-
-![Significance Scores](images/factor_significance_scores.png)
-
-### Bootstrap 95% Confidence Intervals
-Bootstrap confidence intervals for Q1 (bottom) vs Q4 (top) factor value means.
-
-![Bootstrap CIs](images/bootstrap_confidence_intervals.png)
-
-**Sample output:**
-```
-  Momentum Q1 vs Q4: t=-2.847, p=0.0182, sig=True, effect=large
-  Quality Q1 vs Q4:  t=-1.923, p=0.0741, sig=False, effect=medium
-  Multiple comparison correction:
-    Total tests: 9
-    Bonferroni rejected: 3
-    FDR rejected: 5
-```
-
----
-
-## Key Results
-
-| Metric | Value |
+| Component | Technology |
 |---|---|
-| Universe | 100 S&P 500 constituents |
-| Factor types | Value, Momentum, Quality, Composite |
-| Regime detection | HMM — Bull / Bear / Neutral |
-| Backtest type | Walk-forward, quarterly rebalancing |
-| A/B test | Welch t-test on Sharpe ratios |
-| Experiment tracking | MLflow (SQLite backend) |
-| Scheduling | Airflow DAG (daily recomputation) |
-| Storage | Snowflake (QUANTEDGE database) |
-| API | FastAPI on port 8000 |
+| Data | yfinance, pandas, NumPy |
+| Factors and regimes | SciPy, hmmlearn |
+| Backtest and statistics | pandas, SciPy |
+| Tracking | MLflow (SQLite) |
+| Serving | FastAPI, Uvicorn |
+| Orchestration | Airflow 2.8 (Docker) |
+| Visualization | Plotly, Kaleido |
+| Testing | pytest (21 tests) |
 
----
-
-## Analysis Modules
-
-All analysis modules are additive — they import from and extend the existing pipeline without modifying any core files.
-
-```python
-# Add to main.py run_demo() after spy_with_regime block:
-
-from analysis.statistical import run_statistical_analysis
-run_statistical_analysis(value, latest_momentum, quality,
-                         composite, spy_with_regime, price_df, tickers)
-
-from analysis.factor_decay import run_factor_decay_analysis
-run_factor_decay_analysis(value, latest_momentum, quality,
-                          composite, price_df)
-
-from analysis.advanced_eda import run_advanced_eda
-run_advanced_eda(value, latest_momentum, quality, composite, price_df)
-
-from analysis.hypothesis_testing import run_hypothesis_testing
-run_hypothesis_testing(value, latest_momentum, quality,
-                       composite, spy_with_regime)
-```
-
----
-
-## Requirements
-
-```
-yfinance
-pandas
-numpy
-scikit-learn
-scipy
-plotly
-kaleido
-mlflow
-hmmlearn
-apache-airflow
-fastapi
-uvicorn
-snowflake-connector-python
-python-dotenv
-networkx
-```
-
----
-
-## Environment Variables
+## Setup
 
 ```bash
-MLFLOW_TRACKING_URI=sqlite:///mlruns.db
-SNOWFLAKE_ACCOUNT=your_account
-SNOWFLAKE_USER=your_user
-SNOWFLAKE_PASSWORD=your_password
-SNOWFLAKE_DATABASE=QUANTEDGE
-SNOWFLAKE_SCHEMA=FACTORS
-API_HOST=0.0.0.0
-API_PORT=8000
+python3 -m venv ~/.venvs/quantedge
+source ~/.venvs/quantedge/bin/activate
+pip install -r requirements.txt
+python -m pytest tests -q
+export MLFLOW_TRACKING_URI=sqlite:///mlruns.db
+python main.py --mode backtest
+python main.py --mode demo
+python main.py --mode api
 ```
 
----
+`--mode backtest` downloads about 11 years of prices on first run (cached to `data/raw/`) and writes `results/backtest_results.json` and the charts. `--mode demo` scores 10 stocks on current data. Cloud loaders need `pip install -r requirements-cloud.txt` and credentials in `.env`.
+
+Airflow check:
+
+```bash
+docker run --rm -v "$PWD":/opt/quantedge -v "$PWD/dags":/opt/airflow/dags apache/airflow:2.8.0-python3.11 \
+  bash -c "pip install -q yfinance hmmlearn python-dotenv scipy && airflow db migrate && airflow dags test quantedge_daily_pipeline 2026-12-08"
+```
+
+On macOS, avoid `http://localhost:5000` for MLflow: AirPlay Receiver uses that port.
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
-
----
-
-## Author
-
-**Raja Palagummi**
-- GitHub: [rajapalagummi](https://github.com/rajapalagummi)
-- Portfolio: [rajapalagummi.com](https://rajapalagummi.com)
-- LinkedIn: [rajapalagummi](https://linkedin.com/in/rajapalagummi)
+MIT — see [LICENSE](LICENSE).

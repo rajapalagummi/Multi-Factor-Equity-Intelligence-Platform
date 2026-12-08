@@ -135,103 +135,22 @@ def fdr_correction(p_values, alpha=0.05):
     }
 
 
-def test_factor_quantile_differences(factors):
-    results = {}
-    for label, series in factors.items():
-        s = series.dropna()
-        if len(s) < 10:
-            continue
-        try:
-            quantiles = pd.qcut(s, q=4, labels=["Q1", "Q2", "Q3", "Q4"], duplicates="drop")
-        except Exception:
-            continue
-
-        quantile_groups = {q: s[quantiles == q] for q in quantiles.cat.categories}
-        if len(quantile_groups) < 2:
-            continue
-
-        q_labels = list(quantile_groups.keys())
-        factor_results = []
-
-        q1_group = quantile_groups[q_labels[0]]
-        q4_group = quantile_groups[q_labels[-1]]
-
-        ttest = independent_ttest(q1_group, q4_group, f"{label}_Q1", f"{label}_Q4")
-        mw = mann_whitney_test(q1_group, q4_group, f"{label}_Q1", f"{label}_Q4")
-        ks = ks_test_two_sample(q1_group, q4_group, f"{label}_Q1", f"{label}_Q4")
-        ci_q1 = bootstrap_ci(q1_group)
-        ci_q4 = bootstrap_ci(q4_group)
-
-        if ttest:
-            factor_results.append(ttest)
-        if mw:
-            factor_results.append(mw)
-        if ks:
-            factor_results.append(ks)
-
-        results[label] = {
-            "quantile_tests": factor_results,
-            "bootstrap_ci_q1": ci_q1,
-            "bootstrap_ci_q4": ci_q4,
-            "quantile_means": {
-                str(q): round(float(quantile_groups[q].mean()), 4)
-                for q in q_labels if len(quantile_groups[q]) > 0
-            },
-        }
-
-        if ttest:
-            print(f"    {label} Q1 vs Q4: t={ttest['t_statistic']}, "
-                  f"p={ttest['p_value']}, sig={ttest['significant']}, "
-                  f"effect={ttest['effect_size']}")
-
-    return results
-
-
-def test_regime_differences(factors, spy_with_regime):
-    if spy_with_regime is None or spy_with_regime.empty:
-        return {}
-
-    results = {}
-    regime_col = "regime_label"
-    if regime_col not in spy_with_regime.columns:
-        return {}
-
-    bull_mask = spy_with_regime[regime_col] == "Bull Market"
-    bear_mask = spy_with_regime[regime_col] == "Bear Market"
-
-    if bull_mask.sum() < 3 or bear_mask.sum() < 3:
-        bull_mask = spy_with_regime[regime_col] == "bull"
-        bear_mask = spy_with_regime[regime_col] == "bear"
-
-    bull_probs = spy_with_regime.get("bull_prob", pd.Series(dtype=float))
-    bear_probs = spy_with_regime.get("bear_prob", pd.Series(dtype=float))
-
-    if len(bull_probs.dropna()) > 3 and len(bear_probs.dropna()) > 3:
-        ks_regime = ks_test_two_sample(bull_probs, bear_probs, "Bull Probability", "Bear Probability")
-        mw_regime = mann_whitney_test(bull_probs, bear_probs, "Bull Probability", "Bear Probability")
-        results["regime_probability_tests"] = {
-            "ks_test": ks_regime,
-            "mann_whitney": mw_regime,
-            "bull_prob_ci": bootstrap_ci(bull_probs),
-            "bear_prob_ci": bootstrap_ci(bear_probs),
-        }
-        if ks_regime:
-            print(f"    Bull vs Bear prob KS: stat={ks_regime['ks_statistic']}, "
-                  f"p={ks_regime['p_value']}, sig={ks_regime['significant']}")
-
-    for label, series in factors.items():
-        s = series.dropna()
-        if len(s) < 5:
-            continue
-        results[f"{label}_regime"] = {
-            "bootstrap_ci": bootstrap_ci(s),
-            "normality_test": {
-                "ks_stat": round(float(stats.kstest(s, stats.norm(loc=s.mean(), scale=s.std()).cdf).statistic), 4),
-                "ks_p": round(float(stats.kstest(s, stats.norm(loc=s.mean(), scale=s.std()).cdf).pvalue), 4),
-            }
-        }
-
-    return results
+def compare_groups(name, a, b):
+    a = pd.Series(a, dtype=float)
+    b = pd.Series(b, dtype=float)
+    tests = [t for t in (independent_ttest(a, b, "A", "B"),
+                         mann_whitney_test(a, b, "A", "B"),
+                         ks_test_two_sample(a, b, "A", "B")) if t]
+    ttest = tests[0] if tests else None
+    if ttest:
+        print(f"    {name}: mean A={ttest['mean_a']}, mean B={ttest['mean_b']}, "
+              f"t={ttest['t_statistic']}, p={ttest['p_value']}, n={ttest['n_a']}/{ttest['n_b']}")
+    return {
+        "quantile_tests": tests,
+        "bootstrap_ci_q1": bootstrap_ci(b),
+        "bootstrap_ci_q4": bootstrap_ci(a),
+        "quantile_means": {"A": round(float(a.mean()), 6), "B": round(float(b.mean()), 6)},
+    }
 
 
 def apply_multiple_comparison_correction(all_p_values, test_labels):
@@ -283,7 +202,7 @@ def plot_hypothesis_results(quantile_results, significance_scores):
     for label, results in quantile_results.items():
         for test in results.get("quantile_tests", []):
             rows.append({
-                "Factor": label,
+                "Comparison": label,
                 "Test": test["test"],
                 "p-value": test["p_value"],
                 "Significant": test["significant"],
@@ -292,23 +211,23 @@ def plot_hypothesis_results(quantile_results, significance_scores):
 
     if rows:
         df = pd.DataFrame(rows)
-        fig = px.bar(df, x="Factor", y="-log10(p)", color="Test",
+        fig = px.bar(df, x="Comparison", y="-log10(p)", color="Test",
                      barmode="group",
-                     title="Hypothesis Test Results — -log10(p-value) by Factor and Test Type",
-                     labels={"Factor": "Factor", "-log10(p)": "-log10(p-value)"},)
+                     title="Hypothesis Test Results — -log10(p-value) by Comparison and Test",
+                     labels={"-log10(p)": "-log10(p-value)"},)
         fig.add_hline(y=-np.log10(0.05), line_dash="dash", line_color="red",
                       annotation_text="p=0.05 threshold")
         save_fig(fig, "hypothesis_test_pvalues")
 
     if significance_scores:
         score_df = pd.DataFrame([
-            {"Factor": k, "Score": v["significance_score"], "Grade": v["grade"],
+            {"Comparison": k, "Score": v["significance_score"], "Grade": v["grade"],
              "Avg Effect Size": v["avg_effect_size"]}
             for k, v in significance_scores.items()
         ]).sort_values("Score", ascending=False)
 
-        fig = px.bar(score_df, x="Factor", y="Score",
-                     title="Factor Significance Score (0-1) — Combined Test Power and Effect Size",
+        fig = px.bar(score_df, x="Comparison", y="Score",
+                     title="Significance Score (0-1) — Share of Significant Tests and Effect Size",
                      color="Score", color_continuous_scale="RdYlGn",
                      text=score_df["Grade"].values)
         fig.update_traces(textposition="outside")
@@ -320,18 +239,18 @@ def plot_hypothesis_results(quantile_results, significance_scores):
         ci_q1 = results.get("bootstrap_ci_q1")
         ci_q4 = results.get("bootstrap_ci_q4")
         if ci_q1:
-            rows_ci.append({"Factor": label, "Quantile": "Q1 (Bottom)",
+            rows_ci.append({"Factor": label, "Quantile": "B",
                             "Mean": ci_q1["observed"],
                             "CI Lower": ci_q1["ci_lower"], "CI Upper": ci_q1["ci_upper"]})
         if ci_q4:
-            rows_ci.append({"Factor": label, "Quantile": "Q4 (Top)",
+            rows_ci.append({"Factor": label, "Quantile": "A",
                             "Mean": ci_q4["observed"],
                             "CI Lower": ci_q4["ci_lower"], "CI Upper": ci_q4["ci_upper"]})
 
     if rows_ci:
         df_ci = pd.DataFrame(rows_ci)
         fig = go.Figure()
-        colors = {"Q1 (Bottom)": "#e74c3c", "Q4 (Top)": "#2ecc71"}
+        colors = {"B": "#e74c3c", "A": "#2ecc71"}
         for quantile in df_ci["Quantile"].unique():
             sub = df_ci[df_ci["Quantile"] == quantile]
             fig.add_trace(go.Scatter(
@@ -347,55 +266,48 @@ def plot_hypothesis_results(quantile_results, significance_scores):
                 marker=dict(size=12, color=colors.get(quantile, "#3498db")),
             ))
         fig.update_layout(
-            title="Bootstrap 95% Confidence Intervals — Q1 vs Q4 Factor Values",
-            xaxis_title="Factor", yaxis_title="Factor Value",
+            title="Bootstrap 95% Confidence Intervals of Group Means (A vs B)",
+            xaxis_title="Comparison", yaxis_title="Mean",
         )
         save_fig(fig, "bootstrap_confidence_intervals")
 
 
-def run_hypothesis_testing(value, momentum, quality, composite, spy_with_regime):
+def run_hypothesis_testing(backtest, spy_with_regime):
     print("\n=== Hypothesis Testing Module ===")
     np.random.seed(42)
-    all_results = {}
+    quintiles = backtest["quintiles"]
+    monthly = backtest["monthly"]
+    ic = backtest["ic_series"]
+    regime = spy_with_regime.set_index(pd.to_datetime(spy_with_regime["date"]))["regime_label"]
+    ic_regime = regime.reindex(ic.index, method="ffill")
 
-    factors = {
-        "Value": value, "Momentum": momentum,
-        "Quality": quality, "Composite": composite,
+    comparisons = {
+        "Momentum Q5 vs Q1": (quintiles["Q5"], quintiles["Q1"]),
+        "Top quintile vs equal weight": (monthly["momentum_top"], monthly["equal_weight"]),
+        "Momentum IC bull vs bear": (ic[ic_regime == "bull"], ic[ic_regime == "bear"]),
     }
-    factors = {k: v for k, v in factors.items() if v is not None and len(v.dropna()) > 3}
 
-    print("  Running quantile difference tests (t-test, Mann-Whitney, KS)...")
-    quantile_results = test_factor_quantile_differences(factors)
-    all_results["quantile_tests"] = quantile_results
-
-    print("  Running regime difference tests...")
-    regime_results = test_regime_differences(factors, spy_with_regime)
-    all_results["regime_tests"] = regime_results
+    print("  Running two-sample tests (Welch t, Mann-Whitney, KS)...")
+    groups = {name: compare_groups(name, a, b) for name, (a, b) in comparisons.items()}
+    all_results = {"comparisons": groups,
+                   "ic_months_by_regime": {str(k): int(v) for k, v in ic_regime.value_counts().items()}}
 
     print("  Applying multiple comparison corrections...")
-    all_p_values = []
-    test_labels = []
-    for label, results in quantile_results.items():
-        for test in results.get("quantile_tests", []):
+    all_p_values, test_labels = [], []
+    for name, results in groups.items():
+        for test in results["quantile_tests"]:
             all_p_values.append(test["p_value"])
-            test_labels.append(f"{label}_{test['test']}")
+            test_labels.append(f"{name} | {test['test']}")
+    all_results["multiple_comparison_correction"] = apply_multiple_comparison_correction(all_p_values, test_labels)
 
-    correction_results = apply_multiple_comparison_correction(all_p_values, test_labels)
-    all_results["multiple_comparison_correction"] = correction_results
-
-    print("  Computing factor significance scores...")
-    significance_scores = compute_factor_significance_scores(quantile_results, regime_results)
+    significance_scores = compute_factor_significance_scores(groups, {})
     all_results["significance_scores"] = significance_scores
-    for label, score in significance_scores.items():
-        print(f"    {label}: score={score['significance_score']}, grade={score['grade']}")
 
     print("  Generating hypothesis test visualizations...")
-    plot_hypothesis_results(quantile_results, significance_scores)
+    plot_hypothesis_results(groups, significance_scores)
 
     output_path = OUTPUT_DIR / "hypothesis_testing.json"
     with open(output_path, "w") as f:
         json.dump(all_results, f, indent=2, default=str)
-
-    print(f"\n  Results saved: {output_path}")
-    print("  Plots saved: data/analysis/ and images/")
+    print(f"  Results saved: {output_path}")
     return all_results

@@ -13,7 +13,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   airflow-webserver:
-    image: apache/airflow:2.8.0
+    image: apache/airflow:2.8.0-python3.11
     depends_on:
       - postgres
     environment:
@@ -34,7 +34,7 @@ services:
     command: webserver
 
   airflow-scheduler:
-    image: apache/airflow:2.8.0
+    image: apache/airflow:2.8.0-python3.11
     depends_on:
       - postgres
     environment:

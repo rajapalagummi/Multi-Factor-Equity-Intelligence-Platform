@@ -1,14 +1,3 @@
-"""
-QuantEdge — Main Pipeline Orchestrator
-Runs the full pipeline end-to-end for initial setup or interview demo.
-In production, this is replaced by the Airflow DAG.
-
-Usage:
-    python main.py --mode full        # Full pipeline (ingest + factors + backtest)
-    python main.py --mode factors     # Factors + backtest only (skip ingest)
-    python main.py --mode demo        # Quick demo on 10 tickers, 2 years
-    python main.py --mode api         # Start FastAPI server only
-"""
 import os
 import sys
 import json
@@ -29,8 +18,7 @@ from factors.compute import (compute_value_factor, compute_momentum_factor,
                               compute_quality_factor, compute_composite_factor,
                               compute_information_coefficient)
 from factors.regime import fit_regime_model, regime_conditioned_ic
-from backtest.engine import (run_walkforward_backtest, ab_test_strategies,
-                              power_analysis, BacktestResult)
+from backtest.engine import run_walkforward_backtest, power_analysis
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -39,6 +27,77 @@ logger = logging.getLogger(__name__)
 DEMO_TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA",
                  "JPM", "BAC", "JNJ", "PG", "XOM"]
 DEMO_YEARS = 5
+BACKTEST_START = "2016-01-01"
+BACKTEST_END = "2025-12-31"
+PRICE_START = "2015-01-01"
+MLFLOW_URI = os.environ.get("MLFLOW_TRACKING_URI") or "sqlite:///mlruns.db"
+
+
+def load_backtest_prices():
+    path = "data/raw/backtest_prices.csv"
+    if os.path.exists(path):
+        return pd.read_csv(path, parse_dates=["date"])
+    frames = [fetch_price_data(t, PRICE_START, "2026-01-01") for t in UNIVERSE]
+    price_df = pd.concat([f for f in frames if f is not None], ignore_index=True)
+    os.makedirs("data/raw", exist_ok=True)
+    price_df.to_csv(path, index=False)
+    price_df["date"] = pd.to_datetime(price_df["date"])
+    return price_df
+
+
+def run_backtest():
+    from backtest.report import plot_backtest, write_results
+    from analysis.factor_decay import run_factor_decay_analysis
+    from analysis.hypothesis_testing import run_hypothesis_testing
+    from analysis.advanced_eda import plot_backtest_quintiles
+
+    mlflow.set_tracking_uri(MLFLOW_URI)
+    price_df = load_backtest_prices()
+    prices = price_df.pivot(index="date", columns="ticker", values="close").sort_index()
+    missing = sorted(set(UNIVERSE) - set(prices.columns))
+    logger.info(f"Prices: {prices.shape[1]} of {len(UNIVERSE)} tickers, {len(prices)} days; missing {missing}")
+
+    bt = run_walkforward_backtest(prices, BACKTEST_START, BACKTEST_END)
+    plot_backtest(bt)
+    plot_backtest_quintiles(bt["quintiles"])
+
+    spy = yf.download("SPY", start=PRICE_START, end="2026-01-01", auto_adjust=True, progress=False).reset_index()
+    spy.columns = [c[0].lower() if isinstance(c, tuple) else c.lower() for c in spy.columns]
+    _, spy_with_regime = fit_regime_model(spy)
+
+    momentum_panel = compute_momentum_factor(price_df)
+    momentum_panel = momentum_panel.loc[BACKTEST_START:BACKTEST_END]
+    decay = run_factor_decay_analysis(momentum_panel, bt["ic_decay"])
+    hyp = run_hypothesis_testing(bt, spy_with_regime)
+
+    meta = {
+        "last_updated": datetime.utcnow().isoformat(),
+        "window": {"start": BACKTEST_START, "end": BACKTEST_END, "price_history_from": PRICE_START},
+        "universe": {"requested": len(UNIVERSE), "with_prices": int(prices.shape[1]), "missing": missing},
+        "rebalances": int(bt["ic"]["n_months"]),
+        "regime_days": {str(k): int(v) for k, v in spy_with_regime["regime_label"].value_counts().items()},
+        "momentum_half_life_months": decay.get("half_life_months", {}).get("half_life_periods"),
+        "hypothesis_corrections": {
+            "n_tests": hyp["multiple_comparison_correction"].get("n_total_tests"),
+            "bonferroni_rejected": hyp["multiple_comparison_correction"].get("rejected_bonferroni_labels"),
+            "fdr_rejected": hyp["multiple_comparison_correction"].get("rejected_fdr_labels"),
+        },
+    }
+    out = write_results(bt, meta)
+
+    latest_path = "data/latest_results.json"
+    latest = json.load(open(latest_path)) if os.path.exists(latest_path) else {}
+    latest["backtest_metrics"] = {
+        name: {"sharpe": r.sharpe_ratio, "annualized_return": r.annualized_return,
+               "max_drawdown": r.max_drawdown, "calmar": r.calmar_ratio,
+               "mean_ic": bt["ic"]["mean"] if name == "composite" else None, "n_periods": r.n_periods}
+        for name, r in (("composite", bt["treatment"]), ("benchmark", bt["control"]))
+    }
+    latest["ab_test"] = {k: bt["ab_test"].get(k) for k in ("significant", "p_value", "cohens_d", "direction", "adequately_powered")}
+    os.makedirs("data", exist_ok=True)
+    with open(latest_path, "w") as f:
+        json.dump(latest, f, indent=2, default=str)
+    return out
 
 
 def run_demo(tickers=DEMO_TICKERS, years=DEMO_YEARS):
@@ -62,8 +121,8 @@ def run_demo(tickers=DEMO_TICKERS, years=DEMO_YEARS):
     price_df["date"] = pd.to_datetime(price_df["date"])
     logger.info(f"Fetched {len(price_df)} price rows for {len(all_prices)} tickers")
 
-    price_df.to_csv("data/price_data.csv")
     os.makedirs("data", exist_ok=True)
+    price_df.to_csv("data/price_data.csv")
 
 
     # Fetch fundamentals
@@ -107,41 +166,8 @@ def run_demo(tickers=DEMO_TICKERS, years=DEMO_YEARS):
     run_statistical_analysis(value, latest_momentum, quality,
                          composite, spy_with_regime, price_df, tickers)
 
-    from analysis.factor_decay import run_factor_decay_analysis
-    run_factor_decay_analysis(value, momentum_df, quality,
-                          composite, price_df)
-
     from analysis.advanced_eda import run_advanced_eda
     run_advanced_eda(value, latest_momentum, quality, composite, price_df)
-
-    from analysis.hypothesis_testing import run_hypothesis_testing
-    run_hypothesis_testing(value, latest_momentum, quality, composite, spy_with_regime)
-
-    # Power analysis for A/B test
-    min_n = power_analysis(effect_size=0.3, alpha=0.05, power=0.8)
-    n_quarterly = years * 4
-    logger.info(f"\nA/B Test Power Analysis:")
-    logger.info(f"  Minimum quarters required: {min_n}")
-    logger.info(f"  Available quarters ({years} years): {n_quarterly}")
-    logger.info(f"  Adequately powered: {n_quarterly >= min_n}")
-
-    # Run backtest (MLflow tracked)
-    try:
-        mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI") or "sqlite:////Users/raja/Desktop/Projects/quantedge/mlruns.db")
-        mlflow.set_experiment("quantedge_demo")
-    except Exception as e:
-        logger.warning(f"MLflow setup failed, continuing without tracking: {e}")
-
-    if not momentum_df.empty and not composite.empty:
-        logger.info("\nRunning walk-forward backtest...")
-        composite_full = compute_composite_factor(value, latest_momentum, quality)
-        factor_df = pd.DataFrame(
-            {t: [composite_full.get(t, np.nan)] for t in tickers},
-            index=[pd.Timestamp.today()]
-        )
-
-        logger.info("Backtest requires full historical factor series.")
-        logger.info("Run with --mode full for complete walk-forward results.")
 
     # Save demo results
     def safe_float(val):
@@ -171,11 +197,6 @@ def run_demo(tickers=DEMO_TICKERS, years=DEMO_YEARS):
             }
             for t in tickers
         },
-        "power_analysis": {
-            "min_n_required": min_n,
-            "available_quarters": n_quarterly,
-            "adequately_powered": n_quarterly >= min_n,
-        }
     }
 
     os.makedirs("data", exist_ok=True)
@@ -189,7 +210,7 @@ def run_demo(tickers=DEMO_TICKERS, years=DEMO_YEARS):
 
 def main():
     parser = argparse.ArgumentParser(description="QuantEdge Pipeline")
-    parser.add_argument("--mode", choices=["full", "factors", "demo", "api"],
+    parser.add_argument("--mode", choices=["full", "demo", "backtest", "api"],
                         default="demo")
     args = parser.parse_args()
 
@@ -198,7 +219,21 @@ def main():
         print(f"\n=== Demo Results ===")
         print(f"Regime: {results['regime']['current_label']}")
         print(f"Bull prob: {results['regime']['bull_prob']:.3f}")
-        print(f"A/B test powered: {results['power_analysis']['adequately_powered']}")
+
+
+    elif args.mode == "backtest":
+        out = run_backtest()
+        s = out["strategies"]
+        print("\n=== Backtest Results ===")
+        print(f"Window {out['window']['start']} to {out['window']['end']} | tickers {out['universe']['with_prices']}/{out['universe']['requested']} | rebalances {out['rebalances']}")
+        for name, r in s.items():
+            print(f"{name}: ann return {r['annualized_return']:.4f} | vol {r['annualized_volatility']:.4f} | Sharpe {r['sharpe_ratio']:.3f} | max DD {r['max_drawdown']:.4f} | Calmar {r['calmar_ratio']:.3f}")
+        ab = out["ab_test_quarterly_sharpe"]
+        print(f"A/B quarterly Sharpe: n={ab['treatment_n']}/{ab['control_n']} (need {ab['min_required_n']}) t={ab.get('t_stat')} p={ab.get('p_value')} powered={ab['adequately_powered']}")
+        print(f"Paired monthly excess: {out['paired_monthly_excess']}")
+        print(f"IC: {out['ic']}")
+        print(f"Quintile means: {out['quintile_mean_monthly_return']} | spread {out['quintile_spread_q5_minus_q1']}")
+        print(f"Turnover {out['top_quintile_monthly_turnover']} | half-life {out['momentum_half_life_months']} | corrections {out['hypothesis_corrections']}")
 
     elif args.mode == "full":
         logger.info("Running full pipeline...")

@@ -28,7 +28,7 @@ def describe_distribution(series, label):
     if len(s) < 4:
         return {}
     _, p_shapiro = stats.shapiro(s) if len(s) <= 5000 else (None, None)
-    _, p_ks = stats.kstest(s, "norm", args=(s.mean(), s.std()))
+    _, p_ks = stats.kstest(s, stats.norm(loc=s.mean(), scale=s.std()).cdf)
     _, p_jarque = stats.jarque_bera(s)
     return {
         "label": label,

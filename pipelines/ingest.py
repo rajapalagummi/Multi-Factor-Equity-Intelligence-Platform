@@ -11,7 +11,6 @@ from typing import Optional
 import pandas as pd
 import numpy as np
 import yfinance as yf
-import boto3
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -42,6 +41,7 @@ UNIVERSE = [
 ]
 
 LOOKBACK_YEARS = 10
+RAW_DIR = os.environ.get("QUANTEDGE_RAW_DIR", "data/raw")
 
 
 def fetch_price_data(ticker: str, start: str, end: str) -> Optional[pd.DataFrame]:
@@ -62,6 +62,20 @@ def fetch_price_data(ticker: str, start: str, end: str) -> Optional[pd.DataFrame
         return None
 
 
+def earnings_stability(ticker: str):
+    try:
+        income = yf.Ticker(ticker).income_stmt
+    except Exception as e:
+        logger.error(f"Income statement fetch failed for {ticker}: {e}")
+        return None
+    if income is None or income.empty or "Net Income" not in income.index:
+        return None
+    net = income.loc["Net Income"].dropna().astype(float)
+    if len(net) < 3 or abs(net.mean()) < 1e-9:
+        return None
+    return float(-net.std() / abs(net.mean()))
+
+
 def fetch_fundamentals(ticker: str) -> dict:
     try:
         info = yf.Ticker(ticker).info
@@ -71,6 +85,8 @@ def fetch_fundamentals(ticker: str) -> dict:
             "pe_ratio": info.get("trailingPE"),
             "pb_ratio": info.get("priceToBook"),
             "ps_ratio": info.get("priceToSalesTrailing12Months"),
+            "ev_ebitda": info.get("enterpriseToEbitda") if (info.get("enterpriseToEbitda") or 0) > 0 else None,
+            "earnings_stability": earnings_stability(ticker),
             "roe": info.get("returnOnEquity"),
             "roa": info.get("returnOnAssets"),
             "debt_to_equity": info.get("debtToEquity"),
@@ -89,7 +105,11 @@ def fetch_fundamentals(ticker: str) -> dict:
 
 
 def upload_to_s3(df: pd.DataFrame, key: str, bucket: str) -> bool:
+    if not os.environ.get("AWS_ACCESS_KEY_ID"):
+        logger.info("AWS credentials not set, skipping S3 upload")
+        return False
     try:
+        import boto3
         s3 = boto3.client("s3")
         csv_buffer = df.to_csv(index=False)
         s3.put_object(Bucket=bucket, Key=key, Body=csv_buffer)
@@ -101,6 +121,9 @@ def upload_to_s3(df: pd.DataFrame, key: str, bucket: str) -> bool:
 
 
 def upload_to_snowflake(df: pd.DataFrame, table: str) -> bool:
+    if not os.environ.get("SNOWFLAKE_ACCOUNT"):
+        logger.info("Snowflake credentials not set, skipping Snowflake load")
+        return False
     try:
         import snowflake.connector
         from snowflake.connector.pandas_tools import write_pandas
@@ -148,15 +171,19 @@ def run_ingestion(tickers: list = None, years: int = LOOKBACK_YEARS):
         fundamentals = fetch_fundamentals(ticker)
         all_fundamentals.append(fundamentals)
 
+    date_str = datetime.today().strftime("%Y%m%d")
+    os.makedirs(RAW_DIR, exist_ok=True)
+
     if all_prices:
         price_df = pd.concat(all_prices, ignore_index=True)
-        date_str = datetime.today().strftime("%Y%m%d")
+        price_df.to_csv(os.path.join(RAW_DIR, "prices.csv"), index=False)
         upload_to_s3(price_df, f"raw/prices/{date_str}/prices.csv", bucket)
         upload_to_snowflake(price_df, "PRICES_RAW")
         logger.info(f"Price ingestion complete: {len(price_df)} rows")
 
     if all_fundamentals:
         fund_df = pd.DataFrame(all_fundamentals)
+        fund_df.to_csv(os.path.join(RAW_DIR, "fundamentals.csv"), index=False)
         upload_to_s3(fund_df, f"raw/fundamentals/{date_str}/fundamentals.csv", bucket)
         upload_to_snowflake(fund_df, "FUNDAMENTALS_RAW")
         logger.info(f"Fundamentals ingestion complete: {len(fund_df)} rows")

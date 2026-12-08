@@ -1,11 +1,3 @@
-"""
-QuantEdge — Airflow Production DAG
-Daily pipeline: Ingest → Compute Factors → Run Backtest → Update API Cache → Alert
-
-Schedule: 6:30 AM ET (after market open data available)
-Retries: 2 with 5-minute delay
-Monitoring: Slack alert on failure (configurable)
-"""
 from datetime import datetime, timedelta
 import json
 import os
@@ -13,10 +5,10 @@ import logging
 
 from airflow import DAG
 from airflow.operators.python import PythonOperator
-from airflow.operators.email import EmailOperator
 from airflow.utils.dates import days_ago
 
 logger = logging.getLogger(__name__)
+os.environ.setdefault("QUANTEDGE_RAW_DIR", "/opt/quantedge/data/raw")
 
 DEFAULT_ARGS = {
     "owner": "quantedge",
@@ -59,8 +51,9 @@ def task_compute_factors(**kwargs):
     from factors.compute import (compute_value_factor, compute_momentum_factor,
                                   compute_quality_factor, compute_composite_factor)
 
-    price_df = pd.read_csv("/tmp/quantedge_prices.csv")
-    fund_df = pd.read_csv("/tmp/quantedge_fundamentals.csv")
+    raw_dir = os.environ["QUANTEDGE_RAW_DIR"]
+    price_df = pd.read_csv(os.path.join(raw_dir, "prices.csv"))
+    fund_df = pd.read_csv(os.path.join(raw_dir, "fundamentals.csv"))
 
     fund_df = fund_df.set_index("ticker")
     value = compute_value_factor(fund_df)

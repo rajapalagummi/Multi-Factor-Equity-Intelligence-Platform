@@ -1,0 +1,228 @@
+Unable to find image 'apache/airflow:2.8.0-python3.11' locally
+2.8.0-python3.11: Pulling from apache/airflow
+24e221e92a36: Pulling fs layer
+6b9513afbd99: Pulling fs layer
+38af5eba9750: Pulling fs layer
+216115038a7c: Pulling fs layer
+47e38ec769dd: Pulling fs layer
+9cead6720be9: Pulling fs layer
+4b1f02f011c0: Pulling fs layer
+85373cd34e01: Pulling fs layer
+18738500fb3e: Pulling fs layer
+4f8dcbd1dd51: Pulling fs layer
+2e10fb662da8: Pulling fs layer
+9cead6720be9: Waiting
+73ba6eff2930: Pulling fs layer
+494e2f92ffdb: Pulling fs layer
+47e38ec769dd: Waiting
+047001738383: Pulling fs layer
+85373cd34e01: Waiting
+18738500fb3e: Waiting
+b1a3124638e7: Pulling fs layer
+73ba6eff2930: Waiting
+4f8dcbd1dd51: Waiting
+22405b53835d: Pulling fs layer
+2e10fb662da8: Waiting
+7e2382595536: Pulling fs layer
+047001738383: Waiting
+494e2f92ffdb: Waiting
+b1a3124638e7: Waiting
+22405b53835d: Waiting
+4c2e82b14a95: Pulling fs layer
+9449a0fb2746: Pulling fs layer
+7e2382595536: Waiting
+216115038a7c: Waiting
+2f9dbc3d07f3: Pulling fs layer
+ab825079b53f: Pulling fs layer
+4c2e82b14a95: Waiting
+4f4fb700ef54: Pulling fs layer
+9449a0fb2746: Waiting
+2f9dbc3d07f3: Waiting
+ab825079b53f: Waiting
+4f4fb700ef54: Waiting
+6b9513afbd99: Verifying Checksum
+6b9513afbd99: Download complete
+216115038a7c: Verifying Checksum
+216115038a7c: Download complete
+47e38ec769dd: Verifying Checksum
+47e38ec769dd: Download complete
+9cead6720be9: Verifying Checksum
+9cead6720be9: Download complete
+38af5eba9750: Verifying Checksum
+38af5eba9750: Download complete
+85373cd34e01: Verifying Checksum
+85373cd34e01: Download complete
+18738500fb3e: Verifying Checksum
+18738500fb3e: Download complete
+24e221e92a36: Download complete
+24e221e92a36: Pull complete
+6b9513afbd99: Pull complete
+38af5eba9750: Pull complete
+216115038a7c: Pull complete
+4f8dcbd1dd51: Verifying Checksum
+4f8dcbd1dd51: Download complete
+73ba6eff2930: Verifying Checksum
+73ba6eff2930: Download complete
+47e38ec769dd: Pull complete
+9cead6720be9: Pull complete
+494e2f92ffdb: Download complete
+047001738383: Verifying Checksum
+047001738383: Download complete
+b1a3124638e7: Verifying Checksum
+b1a3124638e7: Download complete
+22405b53835d: Verifying Checksum
+22405b53835d: Download complete
+7e2382595536: Verifying Checksum
+7e2382595536: Download complete
+4c2e82b14a95: Verifying Checksum
+4c2e82b14a95: Download complete
+9449a0fb2746: Verifying Checksum
+9449a0fb2746: Download complete
+2f9dbc3d07f3: Verifying Checksum
+2f9dbc3d07f3: Download complete
+ab825079b53f: Verifying Checksum
+ab825079b53f: Download complete
+4f4fb700ef54: Verifying Checksum
+4f4fb700ef54: Download complete
+4b1f02f011c0: Verifying Checksum
+4b1f02f011c0: Download complete
+4b1f02f011c0: Pull complete
+85373cd34e01: Pull complete
+18738500fb3e: Pull complete
+4f8dcbd1dd51: Pull complete
+2e10fb662da8: Verifying Checksum
+2e10fb662da8: Download complete
+2e10fb662da8: Pull complete
+73ba6eff2930: Pull complete
+494e2f92ffdb: Pull complete
+047001738383: Pull complete
+b1a3124638e7: Pull complete
+22405b53835d: Pull complete
+7e2382595536: Pull complete
+4c2e82b14a95: Pull complete
+9449a0fb2746: Pull complete
+2f9dbc3d07f3: Pull complete
+ab825079b53f: Pull complete
+4f4fb700ef54: Pull complete
+Digest: sha256:51f1c3c82254930035764b54548eb884c2f7302246a7156302e7f95f5d67bdff
+Status: Downloaded newer image for apache/airflow:2.8.0-python3.11
+
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+snowflake-connector-python 3.6.0 requires cffi<2.0.0,>=1.9, but you have cffi 2.1.1 which is incompatible.
+
+[notice] A new release of pip is available: 23.3.2 -> 26.3
+[notice] To update, run: python -m pip install --upgrade pip
+[[34m2026-12-08T10:00:26.998+0000[0m] {[34mdagbag.py:[0m538} INFO[0m - Filling up the DagBag from /opt/airflow/dags[0m
+[[34m2026-12-08T10:00:27.025+0000[0m] {[34mdag.py:[0m4066} INFO[0m - dagrun id: quantedge_daily_pipeline[0m
+[[34m2026-12-08T10:00:27.028+0000[0m] {[34mdag.py:[0m4082} INFO[0m - created dagrun <DagRun quantedge_daily_pipeline @ 2026-12-08T00:00:00+00:00: manual__2026-12-08T00:00:00+00:00, state:running, queued_at: None. externally triggered: False>[0m
+[[34m2026-12-08T10:00:27.038+0000[0m] {[34mdag.py:[0m4028} INFO[0m - [DAG TEST] starting task_id=ingest_data map_index=-1[0m
+[[34m2026-12-08T10:00:27.038+0000[0m] {[34mdag.py:[0m4031} INFO[0m - [DAG TEST] running task <TaskInstance: quantedge_daily_pipeline.ingest_data manual__2026-12-08T00:00:00+00:00 [scheduled]>[0m
+[2026-12-08 10:00:27,162] {taskinstance.py:2481} INFO - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='ingest_data' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'
+[[34m2026-12-08T10:00:27.162+0000[0m] {[34mtaskinstance.py:[0m2481} INFO[0m - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='ingest_data' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'[0m
+[[34m2026-12-08T10:00:27.717+0000[0m] {[34mingest.py:[0m159} INFO[0m - Ingesting 50 tickers from 2016-12-10 to 2026-12-08[0m
+[[34m2026-12-08T10:00:27.717+0000[0m] {[34mingest.py:[0m165} INFO[0m - [1/50] Processing AAPL[0m
+[[34m2026-12-08T10:00:28.653+0000[0m] {[34mingest.py:[0m165} INFO[0m - [2/50] Processing MSFT[0m
+[[34m2026-12-08T10:00:29.402+0000[0m] {[34mingest.py:[0m165} INFO[0m - [3/50] Processing GOOGL[0m
+[[34m2026-12-08T10:00:30.109+0000[0m] {[34mingest.py:[0m165} INFO[0m - [4/50] Processing NVDA[0m
+[[34m2026-12-08T10:00:30.845+0000[0m] {[34mingest.py:[0m165} INFO[0m - [5/50] Processing META[0m
+[[34m2026-12-08T10:00:31.523+0000[0m] {[34mingest.py:[0m165} INFO[0m - [6/50] Processing AMZN[0m
+[[34m2026-12-08T10:00:32.279+0000[0m] {[34mingest.py:[0m165} INFO[0m - [7/50] Processing TSLA[0m
+[[34m2026-12-08T10:00:33.044+0000[0m] {[34mingest.py:[0m165} INFO[0m - [8/50] Processing AMD[0m
+[[34m2026-12-08T10:00:33.717+0000[0m] {[34mingest.py:[0m165} INFO[0m - [9/50] Processing INTC[0m
+[[34m2026-12-08T10:00:34.415+0000[0m] {[34mingest.py:[0m165} INFO[0m - [10/50] Processing CRM[0m
+[[34m2026-12-08T10:00:35.146+0000[0m] {[34mingest.py:[0m165} INFO[0m - [11/50] Processing JPM[0m
+[[34m2026-12-08T10:00:35.916+0000[0m] {[34mingest.py:[0m165} INFO[0m - [12/50] Processing BAC[0m
+[[34m2026-12-08T10:00:36.750+0000[0m] {[34mingest.py:[0m165} INFO[0m - [13/50] Processing WFC[0m
+[[34m2026-12-08T10:00:37.587+0000[0m] {[34mingest.py:[0m165} INFO[0m - [14/50] Processing GS[0m
+[[34m2026-12-08T10:00:38.356+0000[0m] {[34mingest.py:[0m165} INFO[0m - [15/50] Processing MS[0m
+[[34m2026-12-08T10:00:39.133+0000[0m] {[34mingest.py:[0m165} INFO[0m - [16/50] Processing BLK[0m
+[[34m2026-12-08T10:00:39.835+0000[0m] {[34mingest.py:[0m165} INFO[0m - [17/50] Processing C[0m
+[[34m2026-12-08T10:00:40.600+0000[0m] {[34mingest.py:[0m165} INFO[0m - [18/50] Processing AXP[0m
+[[34m2026-12-08T10:00:41.429+0000[0m] {[34mingest.py:[0m165} INFO[0m - [19/50] Processing USB[0m
+[[34m2026-12-08T10:00:42.197+0000[0m] {[34mingest.py:[0m165} INFO[0m - [20/50] Processing PNC[0m
+[[34m2026-12-08T10:00:42.942+0000[0m] {[34mingest.py:[0m165} INFO[0m - [21/50] Processing JNJ[0m
+[[34m2026-12-08T10:00:43.883+0000[0m] {[34mingest.py:[0m165} INFO[0m - [22/50] Processing UNH[0m
+[[34m2026-12-08T10:00:44.581+0000[0m] {[34mingest.py:[0m165} INFO[0m - [23/50] Processing PFE[0m
+[[34m2026-12-08T10:00:45.336+0000[0m] {[34mingest.py:[0m165} INFO[0m - [24/50] Processing ABBV[0m
+[[34m2026-12-08T10:00:46.037+0000[0m] {[34mingest.py:[0m165} INFO[0m - [25/50] Processing MRK[0m
+[[34m2026-12-08T10:00:46.759+0000[0m] {[34mingest.py:[0m165} INFO[0m - [26/50] Processing TMO[0m
+[[34m2026-12-08T10:00:47.511+0000[0m] {[34mingest.py:[0m165} INFO[0m - [27/50] Processing ABT[0m
+[[34m2026-12-08T10:00:48.272+0000[0m] {[34mingest.py:[0m165} INFO[0m - [28/50] Processing DHR[0m
+[[34m2026-12-08T10:00:49.005+0000[0m] {[34mingest.py:[0m165} INFO[0m - [29/50] Processing BMY[0m
+[[34m2026-12-08T10:00:49.902+0000[0m] {[34mingest.py:[0m165} INFO[0m - [30/50] Processing LLY[0m
+[[34m2026-12-08T10:00:50.698+0000[0m] {[34mingest.py:[0m165} INFO[0m - [31/50] Processing WMT[0m
+[[34m2026-12-08T10:00:51.519+0000[0m] {[34mingest.py:[0m165} INFO[0m - [32/50] Processing PG[0m
+[[34m2026-12-08T10:00:52.340+0000[0m] {[34mingest.py:[0m165} INFO[0m - [33/50] Processing KO[0m
+[[34m2026-12-08T10:00:53.124+0000[0m] {[34mingest.py:[0m165} INFO[0m - [34/50] Processing PEP[0m
+[[34m2026-12-08T10:00:53.891+0000[0m] {[34mingest.py:[0m165} INFO[0m - [35/50] Processing COST[0m
+[[34m2026-12-08T10:00:54.602+0000[0m] {[34mingest.py:[0m165} INFO[0m - [36/50] Processing NKE[0m
+[[34m2026-12-08T10:00:55.292+0000[0m] {[34mingest.py:[0m165} INFO[0m - [37/50] Processing MCD[0m
+[[34m2026-12-08T10:00:56.005+0000[0m] {[34mingest.py:[0m165} INFO[0m - [38/50] Processing SBUX[0m
+[[34m2026-12-08T10:00:56.816+0000[0m] {[34mingest.py:[0m165} INFO[0m - [39/50] Processing TGT[0m
+[[34m2026-12-08T10:00:57.630+0000[0m] {[34mingest.py:[0m165} INFO[0m - [40/50] Processing HD[0m
+[[34m2026-12-08T10:00:58.450+0000[0m] {[34mingest.py:[0m165} INFO[0m - [41/50] Processing GE[0m
+[[34m2026-12-08T10:00:59.218+0000[0m] {[34mingest.py:[0m165} INFO[0m - [42/50] Processing HON[0m
+[[34m2026-12-08T10:00:59.980+0000[0m] {[34mingest.py:[0m165} INFO[0m - [43/50] Processing MMM[0m
+[[34m2026-12-08T10:01:00.838+0000[0m] {[34mingest.py:[0m165} INFO[0m - [44/50] Processing CAT[0m
+[[34m2026-12-08T10:01:01.598+0000[0m] {[34mingest.py:[0m165} INFO[0m - [45/50] Processing BA[0m
+[[34m2026-12-08T10:01:02.402+0000[0m] {[34mingest.py:[0m165} INFO[0m - [46/50] Processing LMT[0m
+[[34m2026-12-08T10:01:03.273+0000[0m] {[34mingest.py:[0m165} INFO[0m - [47/50] Processing RTX[0m
+[[34m2026-12-08T10:01:04.004+0000[0m] {[34mingest.py:[0m165} INFO[0m - [48/50] Processing DE[0m
+[[34m2026-12-08T10:01:04.866+0000[0m] {[34mingest.py:[0m165} INFO[0m - [49/50] Processing EMR[0m
+[[34m2026-12-08T10:01:05.658+0000[0m] {[34mingest.py:[0m165} INFO[0m - [50/50] Processing ETN[0m
+[[34m2026-12-08T10:01:06.887+0000[0m] {[34mcredentials.py:[0m1147} INFO[0m - Found credentials in environment variables.[0m
+[[34m2026-12-08T10:01:07.416+0000[0m] {[34mingest.py:[0m119} ERROR[0m - S3 upload failed for raw/prices/20261208/prices.csv: An error occurred (InvalidAccessKeyId) when calling the PutObject operation: The AWS Access Key Id you provided does not exist in our records.[0m
+[[34m2026-12-08T10:01:07.592+0000[0m] {[34mconnection.py:[0m370} INFO[0m - Snowflake Connector for Python Version: 3.6.0, Python Version: 3.11.7, Platform: Linux-7.0.14-linuxkit-aarch64-with-glibc2.36[0m
+[[34m2026-12-08T10:01:07.593+0000[0m] {[34mconnection.py:[0m1171} INFO[0m - This connection is in OCSP Fail Open Mode. TLS Certificates would be checked for validity and revocation status. Any other Certificate Revocation related exceptions or OCSP Responder failures would be disregarded in favor of connectivity.[0m
+[[34m2026-12-08T10:01:08.862+0000[0m] {[34mingest.py:[0m147} ERROR[0m - Snowflake upload failed for PRICES_RAW: 250001 (08001): None: Failed to connect to DB: <account>.snowflakecomputing.com:443. Your free trial has ended and all of your virtual warehouses have been suspended. Add billing information in the Snowflake web UI to continue using the full set of Snowflake features. [7cd9b39f-196e-4206-bd67-2f45ffca5688][0m
+[[34m2026-12-08T10:01:08.862+0000[0m] {[34mingest.py:[0m182} INFO[0m - Price ingestion complete: 125500 rows[0m
+[[34m2026-12-08T10:01:08.973+0000[0m] {[34mingest.py:[0m119} ERROR[0m - S3 upload failed for raw/fundamentals/20261208/fundamentals.csv: An error occurred (InvalidAccessKeyId) when calling the PutObject operation: The AWS Access Key Id you provided does not exist in our records.[0m
+[[34m2026-12-08T10:01:08.974+0000[0m] {[34mconnection.py:[0m370} INFO[0m - Snowflake Connector for Python Version: 3.6.0, Python Version: 3.11.7, Platform: Linux-7.0.14-linuxkit-aarch64-with-glibc2.36[0m
+[[34m2026-12-08T10:01:08.974+0000[0m] {[34mconnection.py:[0m1171} INFO[0m - This connection is in OCSP Fail Open Mode. TLS Certificates would be checked for validity and revocation status. Any other Certificate Revocation related exceptions or OCSP Responder failures would be disregarded in favor of connectivity.[0m
+[[34m2026-12-08T10:01:09.417+0000[0m] {[34mingest.py:[0m147} ERROR[0m - Snowflake upload failed for FUNDAMENTALS_RAW: 250001 (08001): None: Failed to connect to DB: <account>.snowflakecomputing.com:443. Your free trial has ended and all of your virtual warehouses have been suspended. Add billing information in the Snowflake web UI to continue using the full set of Snowflake features. [b410cae2-ccdf-4ffb-b575-3db99dfd3b9c][0m
+[[34m2026-12-08T10:01:09.418+0000[0m] {[34mingest.py:[0m189} INFO[0m - Fundamentals ingestion complete: 50 rows[0m
+[[34m2026-12-08T10:01:09.423+0000[0m] {[34mquantedge_daily.py:[0m41} INFO[0m - Ingested 50 price series, 50 fundamental records[0m
+[2026-12-08 10:01:09,440] {python.py:201} INFO - Done. Returned value was: None
+[[34m2026-12-08T10:01:09.440+0000[0m] {[34mpython.py:[0m201} INFO[0m - Done. Returned value was: None[0m
+[[34m2026-12-08T10:01:09.442+0000[0m] {[34mconnection.py:[0m718} INFO[0m - closed[0m
+[[34m2026-12-08T10:01:09.445+0000[0m] {[34mtaskinstance.py:[0m1138} INFO[0m - Marking task as SUCCESS. dag_id=quantedge_daily_pipeline, task_id=ingest_data, execution_date=20261208T000000, start_date=, end_date=20261208T100109[0m
+[[34m2026-12-08T10:01:09.449+0000[0m] {[34mdag.py:[0m4042} INFO[0m - [DAG TEST] end task task_id=ingest_data map_index=-1[0m
+[[34m2026-12-08T10:01:09.456+0000[0m] {[34mdag.py:[0m4028} INFO[0m - [DAG TEST] starting task_id=detect_regime map_index=-1[0m
+[[34m2026-12-08T10:01:09.456+0000[0m] {[34mdag.py:[0m4031} INFO[0m - [DAG TEST] running task <TaskInstance: quantedge_daily_pipeline.detect_regime manual__2026-12-08T00:00:00+00:00 [scheduled]>[0m
+[2026-12-08 10:01:09,465] {taskinstance.py:2481} INFO - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='detect_regime' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'
+[[34m2026-12-08T10:01:09.465+0000[0m] {[34mtaskinstance.py:[0m2481} INFO[0m - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='detect_regime' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'[0m
+[[34m2026-12-08T10:01:09.634+0000[0m] {[34mconnection.py:[0m718} INFO[0m - closed[0m
+[[34m2026-12-08T10:01:10.491+0000[0m] {[34mquantedge_daily.py:[0m108} INFO[0m - Current market regime: bear[0m
+[2026-12-08 10:01:10,492] {python.py:201} INFO - Done. Returned value was: None
+[[34m2026-12-08T10:01:10.492+0000[0m] {[34mpython.py:[0m201} INFO[0m - Done. Returned value was: None[0m
+[[34m2026-12-08T10:01:10.495+0000[0m] {[34mtaskinstance.py:[0m1138} INFO[0m - Marking task as SUCCESS. dag_id=quantedge_daily_pipeline, task_id=detect_regime, execution_date=20261208T000000, start_date=, end_date=20261208T100110[0m
+[[34m2026-12-08T10:01:10.501+0000[0m] {[34mdag.py:[0m4042} INFO[0m - [DAG TEST] end task task_id=detect_regime map_index=-1[0m
+[[34m2026-12-08T10:01:10.501+0000[0m] {[34mdag.py:[0m4028} INFO[0m - [DAG TEST] starting task_id=compute_factors map_index=-1[0m
+[[34m2026-12-08T10:01:10.502+0000[0m] {[34mdag.py:[0m4031} INFO[0m - [DAG TEST] running task <TaskInstance: quantedge_daily_pipeline.compute_factors manual__2026-12-08T00:00:00+00:00 [scheduled]>[0m
+[2026-12-08 10:01:10,518] {taskinstance.py:2481} INFO - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='compute_factors' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'
+[[34m2026-12-08T10:01:10.518+0000[0m] {[34mtaskinstance.py:[0m2481} INFO[0m - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='compute_factors' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'[0m
+[[34m2026-12-08T10:01:11.705+0000[0m] {[34mquantedge_daily.py:[0m79} INFO[0m - Computed factor scores for 50 tickers[0m
+[2026-12-08 10:01:11,705] {python.py:201} INFO - Done. Returned value was: None
+[[34m2026-12-08T10:01:11.705+0000[0m] {[34mpython.py:[0m201} INFO[0m - Done. Returned value was: None[0m
+[[34m2026-12-08T10:01:11.706+0000[0m] {[34mtaskinstance.py:[0m1138} INFO[0m - Marking task as SUCCESS. dag_id=quantedge_daily_pipeline, task_id=compute_factors, execution_date=20261208T000000, start_date=, end_date=20261208T100111[0m
+[[34m2026-12-08T10:01:11.709+0000[0m] {[34mdag.py:[0m4042} INFO[0m - [DAG TEST] end task task_id=compute_factors map_index=-1[0m
+[[34m2026-12-08T10:01:11.713+0000[0m] {[34mdag.py:[0m4028} INFO[0m - [DAG TEST] starting task_id=data_quality_check map_index=-1[0m
+[[34m2026-12-08T10:01:11.713+0000[0m] {[34mdag.py:[0m4031} INFO[0m - [DAG TEST] running task <TaskInstance: quantedge_daily_pipeline.data_quality_check manual__2026-12-08T00:00:00+00:00 [scheduled]>[0m
+[2026-12-08 10:01:11,720] {taskinstance.py:2481} INFO - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='data_quality_check' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'
+[[34m2026-12-08T10:01:11.720+0000[0m] {[34mtaskinstance.py:[0m2481} INFO[0m - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='data_quality_check' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'[0m
+[[34m2026-12-08T10:01:11.722+0000[0m] {[34mquantedge_daily.py:[0m150} INFO[0m - Data quality check passed: 50 tickers ingested, 50 scored[0m
+[2026-12-08 10:01:11,723] {python.py:201} INFO - Done. Returned value was: None
+[[34m2026-12-08T10:01:11.723+0000[0m] {[34mpython.py:[0m201} INFO[0m - Done. Returned value was: None[0m
+[[34m2026-12-08T10:01:11.723+0000[0m] {[34mtaskinstance.py:[0m1138} INFO[0m - Marking task as SUCCESS. dag_id=quantedge_daily_pipeline, task_id=data_quality_check, execution_date=20261208T000000, start_date=, end_date=20261208T100111[0m
+[[34m2026-12-08T10:01:11.725+0000[0m] {[34mdag.py:[0m4042} INFO[0m - [DAG TEST] end task task_id=data_quality_check map_index=-1[0m
+[[34m2026-12-08T10:01:11.728+0000[0m] {[34mdag.py:[0m4028} INFO[0m - [DAG TEST] starting task_id=update_api_cache map_index=-1[0m
+[[34m2026-12-08T10:01:11.728+0000[0m] {[34mdag.py:[0m4031} INFO[0m - [DAG TEST] running task <TaskInstance: quantedge_daily_pipeline.update_api_cache manual__2026-12-08T00:00:00+00:00 [scheduled]>[0m
+[2026-12-08 10:01:11,734] {taskinstance.py:2481} INFO - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='update_api_cache' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'
+[[34m2026-12-08T10:01:11.734+0000[0m] {[34mtaskinstance.py:[0m2481} INFO[0m - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='quantedge' AIRFLOW_CTX_DAG_ID='quantedge_daily_pipeline' AIRFLOW_CTX_TASK_ID='update_api_cache' AIRFLOW_CTX_EXECUTION_DATE='2026-12-08T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='manual__2026-12-08T00:00:00+00:00'[0m
+[[34m2026-12-08T10:01:11.735+0000[0m] {[34mquantedge_daily.py:[0m137} INFO[0m - API cache updated successfully[0m
+[2026-12-08 10:01:11,735] {python.py:201} INFO - Done. Returned value was: None
+[[34m2026-12-08T10:01:11.735+0000[0m] {[34mpython.py:[0m201} INFO[0m - Done. Returned value was: None[0m
+[[34m2026-12-08T10:01:11.736+0000[0m] {[34mtaskinstance.py:[0m1138} INFO[0m - Marking task as SUCCESS. dag_id=quantedge_daily_pipeline, task_id=update_api_cache, execution_date=20261208T000000, start_date=, end_date=20261208T100111[0m
+[[34m2026-12-08T10:01:11.737+0000[0m] {[34mdag.py:[0m4042} INFO[0m - [DAG TEST] end task task_id=update_api_cache map_index=-1[0m
+[[34m2026-12-08T10:01:11.738+0000[0m] {[34mdagrun.py:[0m732} INFO[0m - Marking run <DagRun quantedge_daily_pipeline @ 2026-12-08 00:00:00+00:00: manual__2026-12-08T00:00:00+00:00, state:running, queued_at: None. externally triggered: False> successful[0m
+[[34m2026-12-08T10:01:11.738+0000[0m] {[34mdagrun.py:[0m783} INFO[0m - DagRun Finished: dag_id=quantedge_daily_pipeline, execution_date=2026-12-08 00:00:00+00:00, run_id=manual__2026-12-08T00:00:00+00:00, run_start_date=2026-12-08 00:00:00+00:00, run_end_date=2026-12-08 10:01:11.738870+00:00, run_duration=36071.73887, state=success, external_trigger=False, run_type=manual, data_interval_start=2026-12-04 11:30:00+00:00, data_interval_end=2026-12-07 11:30:00+00:00, dag_hash=None[0m
